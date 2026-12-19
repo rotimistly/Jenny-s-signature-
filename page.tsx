@@ -1,40 +1,51 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { ArrowRight, Search, ShoppingBag, Menu, X, Heart, Instagram, MessageCircle, ShieldCheck, Truck, Sparkles, Plus } from 'lucide-react';
 
-type Product={id:string;name:string;category:string;price:number;oldPrice?:number;size:string;condition:string;stock:number;image:string;description:string;featured?:boolean};
-type Settings={categories:Record<string,boolean>;sections:Record<string,boolean>};
-const categories=['Bum Shorts','Tops & Crop Tops','Jeans & Trousers','Dresses & Skirts','Jackets','Hoodies & Sweaters','Shoes','Bags & Accessories','Girls’ Collection'];
-const defaultSettings:Settings={categories:{'Bum Shorts':true,'Tops & Crop Tops':true,'Jeans & Trousers':true,'Dresses & Skirts':true,'Jackets':true,'Hoodies & Sweaters':true,'Shoes':true,'Bags & Accessories':true,'Girls’ Collection':false},sections:{'New Arrivals':true,'Featured Finds':true,'Why Shop With Us':true,'Customer Reviews':true,'Newsletter':true}};
-const money=(n:number)=>'₦'+n.toLocaleString('en-NG');
-export default function Home(){
- const [products,setProducts]=useState<Product[]>([]); const [settings,setSettings]=useState<Settings>(defaultSettings); const [active,setActive]=useState('All Finds'); const [query,setQuery]=useState(''); const [cart,setCart]=useState<Product[]>([]); const [cartOpen,setCartOpen]=useState(false); const [menuOpen,setMenuOpen]=useState(false); const [toast,setToast]=useState('');
- useEffect(()=>{let live=true;(async()=>{const [pr,cr]=await Promise.all([supabase.from('products').select('id,name,price,condition,sizes,stock_quantity,images,description,is_featured,categories(name,is_active)').eq('is_active',true).gt('stock_quantity',0).order('created_at',{ascending:false}),supabase.from('categories').select('name,is_active').order('sort_order')]);if(!live)return;if(!pr.error&&pr.data){setProducts(pr.data.map((p:any)=>({id:p.id,name:p.name,category:p.categories?.name||'Collection',price:Number(p.price),size:(p.sizes||[]).join(' / ')||'See details',condition:p.condition,stock:p.stock_quantity,image:p.images?.[0]||'',description:p.description||'',featured:p.is_featured})).filter((p:Product)=>Boolean(p.image)));}if(!cr.error&&cr.data){setSettings(v=>({...v,categories:Object.fromEntries(cr.data.map((c:any)=>[c.name,c.is_active]))}));}})();return()=>{live=false}},[]);
- const visible=useMemo(()=>products.filter(p=>p.stock>0&&settings.categories[p.category]!==false&&(active==='All Finds'||p.category===active)&&(p.name+' '+p.category).toLowerCase().includes(query.toLowerCase())),[products,settings,active,query]);
- const notify=(s:string)=>{setToast(s);setTimeout(()=>setToast(''),2600)};
- const toggle=(group:'categories'|'sections',key:string)=>setSettings(v=>({...v,[group]:{...v[group],[key]:!v[group][key]}}));
- const addCart=(p:Product)=>{if(cart.filter(x=>x.id===p.id).length>=p.stock){notify('Only the displayed stock is available.');return;}setCart(v=>[...v,p]);notify('Added to your bag.');};
- const removeCart=(id:string)=>setCart(v=>{const i=v.findIndex(x=>x.id===id);if(i<0)return v;return v.filter((_,j)=>j!==i)});
- const total=cart.reduce((a,p)=>a+p.price,0);
- 
- return <main>
-  <div className="announcement">CURATED FINDS • FRESH STYLE • DELIVERY ACROSS NIGERIA</div>
-  <header className="header"><button className="iconBtn mobileOnly" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Open menu">{menuOpen?<X/>:<Menu/>}</button><a className="brand" href="#home">JENNY’S <i>SIGNATURE</i><small>THE THRIFT EDIT</small></a><nav className={menuOpen?'nav open':'nav'}><a href="#shop" onClick={()=>setMenuOpen(false)}>Shop all</a><a href="#shop" onClick={()=>{setActive('Bum Shorts');setMenuOpen(false)}}>Bum shorts</a><a href="#story" onClick={()=>setMenuOpen(false)}>Our story</a><a href="#contact" onClick={()=>setMenuOpen(false)}>Contact</a></nav><div className="headActions"><button className="iconBtn" onClick={()=>document.getElementById('search')?.focus()} aria-label="Search"><Search/></button><button className="bagBtn" onClick={()=>setCartOpen(true)}><ShoppingBag size={18}/> <span>Bag ({cart.length})</span></button></div></header>
-  <section className="hero" id="home"><div className="heroText"><p className="eyebrow">A LITTLE STYLE, A LOT OF SIGNATURE</p><h1>Good finds.<br/><em>Great style.</em></h1><p className="heroSub">Discover one-of-a-kind women’s fashion, thoughtfully selected for your everyday signature look.</p><a className="darkBtn" href="#shop">EXPLORE THE EDIT <ArrowRight size={16}/></a><div className="heroNote"><span>01 / CURATED THRIFT</span><span>MADE FOR YOUR STYLE</span></div></div><div className="heroImage"><div className="heroStamp">THE<br/>THRIFT<br/><i>EDIT</i></div></div></section>
-  <div className="ticker"><span>PRE-LOVED, RE-LOVED</span><b>✳</b><span>UNIQUE FINDS</span><b>✳</b><span>STYLE YOUR WAY</span><b>✳</b><span>DELIVERED NATIONWIDE</span></div>
-  <section className="shop section" id="shop"><div className="sectionTop"><div><p className="eyebrow">THE COLLECTION</p><h2>Find your <em>favourite.</em></h2><p className="muted">Thoughtful pieces. Individual character. Your next favourite is here.</p></div><div className="searchBox"><Search size={17}/><input id="search" placeholder="Search the collection..." value={query} onChange={e=>setQuery(e.target.value)}/></div></div>
-   <div className="categoryBar"><button className={active==='All Finds'?'selected':''} onClick={()=>setActive('All Finds')}>All finds</button>{categories.filter(c=>settings.categories[c]).map(c=><button key={c} className={active===c?'selected':''} onClick={()=>setActive(c)}>{c}</button>)}</div>
-   <div className="productGrid">{visible.map((p,i)=><article className="product" key={p.id}><div className="productPhoto"><img src={p.image} alt={p.name}/><span className="condition">{p.condition}</span><button className="heart" aria-label="Save item" onClick={()=>notify('Wishlist sign-in will be enabled with customer accounts.') }><Heart size={17}/></button>{p.stock===1&&<span className="lastOne">ONE ONLY</span>}</div><div className="productInfo"><div><p className="productCat">{p.category}</p><h3>{p.name}</h3><p className="sizeLine">Size: {p.size} · {p.stock} available</p></div><div className="priceLine"><strong>{money(p.price)}</strong><button onClick={()=>addCart(p)} className="addBtn">ADD <Plus size={14}/></button></div></div></article>)}</div>
-   {visible.length===0&&<div className="empty"><Sparkles/><h3>No finds just yet</h3><p>Try another search or category.</p><button className="outlineBtn" onClick={()=>{setActive('All Finds');setQuery('')}}>View all finds</button></div>}
-  </section>
-  {settings.sections['Featured Finds']&&<section className="featureBand"><div className="featureImg"/><div><p className="eyebrow">THE JENNY’S SIGNATURE WAY</p><h2>Style should feel<br/><em>like you.</em></h2><p>We believe great style is about finding pieces that feel personal. Explore carefully selected pre-loved fashion, with honest condition notes and the details you need to shop confidently.</p><a href="#shop" className="textLink">DISCOVER YOUR NEXT FIND <ArrowRight size={16}/></a></div></section>}
-  {settings.sections['Why Shop With Us']&&<section className="promise section"><div className="promiseItem"><Sparkles/><h3>Curated with care</h3><p>Every piece deserves a closer look before it joins the collection.</p></div><div className="promiseItem"><ShieldCheck/><h3>Honest descriptions</h3><p>Clear condition notes so you know what you’re choosing.</p></div><div className="promiseItem"><Truck/><h3>Across Nigeria</h3><p>Shop from wherever you are. Delivery options shown at checkout.</p></div></section>}
-  {settings.sections['Customer Reviews']&&<section className="quote"><p className="eyebrow">A NOTE ON GOOD STYLE</p><h2>“The best pieces are<br/><em>the ones that feel yours.”</em></h2><span>JENNY’S SIGNATURE</span></section>}
-  {settings.sections['Newsletter']&&<section className="newsletter"><div><p className="eyebrow">THE GOOD-FIND LETTER</p><h2>First look at<br/><em>fresh finds.</em></h2></div><form onSubmit={e=>{e.preventDefault();notify('Thanks! Newsletter signup needs an email service connection.')}}><input type="email" placeholder="Your email address" required/><button type="submit">SIGN ME UP <ArrowRight size={16}/></button></form></section>}
-  <footer id="contact"><div className="footerBrand"><a className="brand light" href="#home">JENNY’S <i>SIGNATURE</i><small>THE THRIFT EDIT</small></a><p>Curated women’s fashion for your own kind of signature style.</p></div><div><h4>EXPLORE</h4><a href="#shop">Shop all</a><a href="#shop">New finds</a><a href="#story">Our story</a></div><div><h4>NEED HELP?</h4><a href="mailto:hello@jennyssignature.com">Email the store</a><a href="#contact">Delivery information</a><a href="#contact">Returns & exchanges</a></div><div><h4>FOLLOW THE EDIT</h4><a href="#contact"><Instagram size={15}/> Instagram</a><a href="#contact"><MessageCircle size={15}/> WhatsApp support</a></div><div className="copyright">© {new Date().getFullYear()} JENNY’S SIGNATURE. ALL RIGHTS RESERVED. <span>WOMEN’S FASHION ONLY.</span></div></footer>
-  {toast&&<div className="toast">{toast}</div>}
-  {cartOpen&&<div className="overlay" onClick={()=>setCartOpen(false)}><aside className="drawer" onClick={e=>e.stopPropagation()}><div className="drawerHead"><h2>Your bag <span>({cart.length})</span></h2><button className="iconBtn" onClick={()=>setCartOpen(false)}><X/></button></div>{cart.length===0?<div className="empty"><ShoppingBag/><h3>Your bag is waiting</h3><p>Add a good find to get started.</p></div>:<><div className="cartItems">{cart.map((p,i)=><div className="cartItem" key={p.id+'-'+i}><img src={p.image} alt=""/><div><b>{p.name}</b><small>{p.size}</small><strong>{money(p.price)}</strong><button onClick={()=>removeCart(p.id)}>Remove</button></div></div>)}</div><div className="cartTotal"><span>Subtotal</span><b>{money(total)}</b><p>Delivery is calculated after your delivery address is provided.</p><button className="darkBtn full" onClick={()=>notify('Checkout will be activated after Supabase and payment gateway setup.')}>CONTINUE TO CHECKOUT <ArrowRight size={16}/></button></div></>}</aside></div>}
+type Product = { id:string; name:string; description?:string|null; price:number; images?:string[]|null; stock_quantity?:number|null; categories?:{name?:string}|null };
+type Category = { id:string; name:string };
 
- </main>
+const naira = (n:number) => new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(n||0);
+
+export default function HomePage() {
+  const [products,setProducts] = useState<Product[]>([]);
+  const [categories,setCategories] = useState<Category[]>([]);
+  const [category,setCategory] = useState('All');
+  const [search,setSearch] = useState('');
+  const [cart,setCart] = useState<Product[]>([]);
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [c,p] = await Promise.all([
+        supabase.from('categories').select('id,name').eq('is_active',true).order('name'),
+        supabase.from('products').select('id,name,description,price,images,stock_quantity,categories(name)').eq('is_active',true).order('created_at',{ascending:false})
+      ]);
+      if (!active) return;
+      if (c.error || p.error) setError(c.error?.message || p.error?.message || 'Unable to load products.');
+      else { setCategories(c.data || []); setProducts((p.data || []) as Product[]); }
+      setLoading(false);
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const shown = useMemo(() => products.filter(p =>
+    (category === 'All' || p.categories?.name === category) &&
+    (!search || `${p.name} ${p.description || ''} ${p.categories?.name || ''}`.toLowerCase().includes(search.toLowerCase()))
+  ),[products,category,search]);
+
+  return <main>
+    <header className="topbar"><a className="brand" href="/">JENNY’S <span>SIGNATURE</span></a><a href="#bag">BAG ({cart.length})</a></header>
+    <section className="hero"><p className="eyebrow">CURATED WOMEN’S FASHION</p><h1>Find your next<br/><em>signature look.</em></h1><p>Fresh finds, standout pieces and everyday style — thoughtfully selected for you.</p><a className="shopButton" href="#shop">Explore the collection</a></section>
+    <section className="shop" id="shop">
+      <div className="heading"><div><p className="eyebrow">THE COLLECTION</p><h2>Shop the latest finds</h2></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products…" aria-label="Search products"/></div>
+      <nav className="categories"><button className={category==='All'?'active':''} onClick={()=>setCategory('All')}>All pieces</button>{categories.map(c=><button key={c.id} className={category===c.name?'active':''} onClick={()=>setCategory(c.name)}>{c.name}</button>)}</nav>
+      {loading ? <p className="notice">Loading collection…</p> : error ? <p className="notice error">{error}</p> : shown.length===0 ? <p className="notice">No active products found. Add products in your store database to display them here.</p> :
+      <div className="grid">{shown.map(p=><article className="product" key={p.id}><div className="photo">{p.images?.[0]?<img src={p.images[0]} alt={p.name}/>:<span>JENNY’S SIGNATURE</span>}{!(p.stock_quantity||0)&&<b>Sold out</b>}</div><p className="eyebrow">{p.categories?.name || 'New find'}</p><h3>{p.name}</h3><div className="productBottom"><strong>{naira(Number(p.price))}</strong><button disabled={!(p.stock_quantity||0)} onClick={()=>setCart(old=>[...old,p])}>Add to bag</button></div></article>)}</div>}
+    </section>
+    <section className="bag" id="bag"><p className="eyebrow">YOUR SELECTION</p><h2>Your shopping bag</h2>{cart.length===0?<p>Your bag is currently empty.</p>:<>{cart.map((p,i)=><p className="bagrow" key={`${p.id}-${i}`}>{p.name}<strong>{naira(Number(p.price))}</strong></p>)}<p className="bagrow"><b>Subtotal</b><strong>{naira(cart.reduce((s,p)=>s+Number(p.price),0))}</strong></p><p>Checkout and payment processing will be connected after store delivery and payment settings are configured.</p></>}</section>
+    <footer><b>JENNY’S SIGNATURE</b><p>Curated women’s fashion. Made for your signature style.</p><small>© {new Date().getFullYear()} Jenny’s Signature. All rights reserved.</small></footer>
+  </main>;
 }
