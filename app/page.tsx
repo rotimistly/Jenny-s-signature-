@@ -18,6 +18,11 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
+    if (!supabase) {
+      setError('Store connection is not configured. Add the Supabase environment variables in Vercel.');
+      setLoading(false);
+      return () => { active = false; };
+    }
     (async () => {
       const [c,p] = await Promise.all([
         supabase.from('categories').select('id,name').eq('is_active',true).order('name'),
