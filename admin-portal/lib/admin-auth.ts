@@ -1,0 +1,3 @@
+import {cookies} from 'next/headers';
+import {createHmac,timingSafeEqual} from 'node:crypto';
+export async function isAdmin(){const secret=process.env.ADMIN_SESSION_SECRET;if(!secret)return false;const token=(await cookies()).get('jenny_admin')?.value;if(!token)return false;const [payload,sig]=token.split('.');if(!payload||!sig)return false;const expected=createHmac('sha256',secret).update(payload).digest();let actual:Buffer;try{actual=Buffer.from(sig,'base64url')}catch{return false}if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return false;try{const data=JSON.parse(Buffer.from(payload,'base64url').toString());return data.scope==='jennys-admin'&&data.exp>Date.now()}catch{return false}}
