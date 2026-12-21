@@ -1,56 +1,23 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
-import { supabase } from '../lib/supabase';
-
-type Product = { id:string; name:string; description?:string|null; price:number; images?:string[]|null; stock_quantity?:number|null; categories?:{name?:string}|null };
-type Category = { id:string; name:string };\ntype StoreSettings = { bank_name?:string|null; bank_account_name?:string|null; bank_account_number?:string|null; payment_instructions?:string|null; whatsapp_phone?:string|null; instagram_url?:string|null; tiktok_url?:string|null; facebook_url?:string|null };
-
-const naira = (n:number) => new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(n||0);
-
-export default function HomePage() {
-  const [products,setProducts] = useState<Product[]>([]);
-  const [categories,setCategories] = useState<Category[]>([]);
-  const [category,setCategory] = useState('All');
-  const [search,setSearch] = useState('');
-  const [cart,setCart] = useState<Product[]>([]);
-  const [loading,setLoading] = useState(true);
-  const [error,setError] = useState('');\n  const [settings,setSettings] = useState<StoreSettings|null>(null);
-
-  useEffect(() => {
-    let active = true;
-    if (!supabase) {
-      setError('The store is getting ready. Please check back shortly.');
-      setLoading(false);
-      return () => { active = false; };
-    }
-    (async () => {
-      const [c,p,s] = await Promise.all([
-        supabase.from('categories').select('id,name').eq('is_active',true).order('name'),
-        supabase.from('products').select('id,name,description,price,images,stock_quantity,categories(name)').eq('is_active',true).order('created_at',{ascending:false}),\n        supabase.from('store_settings').select('bank_name,bank_account_name,bank_account_number,payment_instructions,whatsapp_phone,instagram_url,tiktok_url,facebook_url').eq('id',true).maybeSingle()
-      ]);
-      if (!active) return;
-      if (c.error || p.error) setError('We are having trouble loading the collection. Please refresh and try again.');
-      else { setCategories(c.data || []); setProducts((p.data || []) as Product[]); setSettings((s.data||null) as StoreSettings|null); }
-      setLoading(false);
-    })();
-    return () => { active = false; };
-  }, []);
-
-  const shown = useMemo(() => products.filter(p =>
-    (category === 'All' || p.categories?.name === category) &&
-    (!search || `${p.name} ${p.description || ''} ${p.categories?.name || ''}`.toLowerCase().includes(search.toLowerCase()))
-  ),[products,category,search]);
-
-  return <main>
-    <header className="topbar"><a className="brand" href="/">JENNY’S <span>SIGNATURE</span></a><a href="#cart" aria-label={`Shopping cart with ${cart.length} items`}>CART ({cart.length})</a></header>
-    <section className="hero"><p className="eyebrow">WOMEN’S CLOTHING • CURATED THRIFT FINDS</p><h1>Style that feels<br/><em>like you.</em></h1><p>Discover beautiful women’s clothing, standout thrift finds and everyday wardrobe favourites, carefully selected to make every look your signature.</p><a className="shopButton" href="#shop">Shop the collection</a></section>
-    <section className="shop" id="shop">
-      <div className="heading"><div><p className="eyebrow">JENNY’S SIGNATURE COLLECTION</p><h2>Find your next favourite</h2></div><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search clothes, styles and more…" aria-label="Search products"/></div>
-      <nav className="categories"><button className={category==='All'?'active':''} onClick={()=>setCategory('All')}>All styles</button>{categories.map(c=><button key={c.id} className={category===c.name?'active':''} onClick={()=>setCategory(c.name)}>{c.name}</button>)}</nav>
-      {loading ? <p className="notice">Loading the collection…</p> : error ? <p className="notice error">{error}</p> : shown.length===0 ? <p className="notice">No products are available in this collection just yet. Please check back soon.</p> :
-      <div className="grid">{shown.map(p=><article className="product" key={p.id}><div className="photo">{p.images?.[0]?<img src={p.images[0]} alt={p.name}/>:<span>JENNY’S SIGNATURE</span>}{!(p.stock_quantity||0)&&<b>Sold out</b>}</div><p className="eyebrow">{p.categories?.name || 'New arrival'}</p><h3>{p.name}</h3><div className="productBottom"><strong>{naira(Number(p.price))}</strong><button disabled={!(p.stock_quantity||0)} onClick={()=>setCart(old=>[...old,p])}>Add to cart</button></div></article>)}</div>}
-    </section>
-    <section className="bag" id="cart"><p className="eyebrow">YOUR PICKS</p><h2>Your cart</h2>{cart.length===0?<p>Your cart is currently empty.</p>:<>{cart.map((p,i)=><p className="bagrow" key={`${p.id}-${i}`}>{p.name}<strong>{naira(Number(p.price))}</strong></p>)}<p className="bagrow"><b>Subtotal</b><strong>{naira(cart.reduce((s,p)=>s+Number(p.price),0))}</strong></p><div className="paymentDetails"><h3>Bank transfer details</h3>{settings?.bank_name&&settings?.bank_account_name&&settings?.bank_account_number?<><p><b>Bank:</b> {settings.bank_name}</p><p><b>Account name:</b> {settings.bank_account_name}</p><p><b>Account number:</b> {settings.bank_account_number}</p><p>{settings.payment_instructions}</p><p>Please confirm the final order total and account details with the store before transferring.</p></>:<p>Bank transfer details will appear here when the store owner adds the account in the private admin dashboard.</p>}</div>{settings?.whatsapp_phone&&<p>For order assistance, contact the store on WhatsApp: <a href={`https://wa.me/${settings.whatsapp_phone.replace(/[^0-9]/g,'')}`}>Chat with Jenny’s Signature</a></>}</>}</section>
-    <footer><b>JENNY’S SIGNATURE</b><p>Women’s fashion and curated thrift finds. Discover a look that feels like your signature.</p><div className="socialLinks">{settings?.instagram_url&&<a href={settings.instagram_url} target="_blank" rel="noreferrer">Instagram</a>}{settings?.tiktok_url&&<a href={settings.tiktok_url} target="_blank" rel="noreferrer">TikTok</a>}{settings?.facebook_url&&<a href={settings.facebook_url} target="_blank" rel="noreferrer">Facebook</a>}</div><small>© {new Date().getFullYear()} Jenny’s Signature. All rights reserved.</small></footer>
-  </main>;
+import {useEffect,useMemo,useState} from 'react';
+import {supabase} from '../lib/supabase';
+type Product={id:string;name:string;description?:string|null;price:number;images?:string[]|null;stock_quantity?:number|null;categories?:{name?:string}|null};
+type Settings={bank_name?:string;bank_account_name?:string;bank_account_number?:string;payment_instructions?:string;whatsapp_phone?:string;instagram_url?:string;tiktok_url?:string;facebook_url?:string;terms_and_conditions?:string;privacy_policy?:string;refund_policy?:string;shipping_policy?:string;delivery_fee_default?:number};
+type CartLine={product:Product;quantity:number};
+const money=(n:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(n||0);
+export default function HomePage(){
+ const [products,P]=useState<Product[]>([]),[categories,C]=useState<{id:string;name:string}[]>([]),[settings,S]=useState<Settings|null>(null),[category,SC]=useState('All'),[search,SS]=useState(''),[cart,Cart]=useState<CartLine[]>([]),[loading,L]=useState(true),[error,Err]=useState(''),[checkout,CO]=useState(false),[customer,CU]=useState({customer_name:'',phone:'',email:'',delivery_address:'',city:'',state:''}),[placing,PL]=useState(false),[order,OR]=useState<any>(null),[receipt,RC]=useState<File|null>(null),[receiptBusy,RB]=useState(false),[message,M]=useState('');
+ useEffect(()=>{let live=true;(async()=>{if(!supabase){Err('Store connection is not configured.');L(false);return}const [c,p,s]=await Promise.all([supabase.from('categories').select('id,name').eq('is_active',true).order('name'),supabase.from('products').select('id,name,description,price,images,stock_quantity,categories(name)').eq('is_active',true).order('created_at',{ascending:false}),supabase.from('store_settings').select('*').eq('id',true).maybeSingle()]);if(!live)return;if(c.error||p.error)Err('Unable to load the store. Please refresh.');else{C(c.data||[]);P((p.data||[]) as Product[]);S(s.data||null)}L(false)})();return()=>{live=false}},[]);
+ const shown=useMemo(()=>products.filter(p=>(category==='All'||p.categories?.name===category)&&(!search||[p.name,p.description,p.categories?.name].join(' ').toLowerCase().includes(search.toLowerCase()))),[products,category,search]);
+ const subtotal=cart.reduce((n,x)=>n+Number(x.product.price)*x.quantity,0),fee=Number(settings?.delivery_fee_default||0),total=subtotal+fee;
+ function add(p:Product){Cart(old=>{const found=old.find(x=>x.product.id===p.id);return found?old.map(x=>x.product.id===p.id?{...x,quantity:Math.min(x.quantity+1,Number(p.stock_quantity||1))}:x):[...old,{product:p,quantity:1}]})}
+ async function place(e:any){e.preventDefault();PL(true);M('');try{const r=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...customer,items:cart.map(x=>({id:x.product.id,quantity:x.quantity}))})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Checkout failed');OR(j.order);Cart([]);CO(false);M('Order placed. Transfer the total and upload your receipt below.')}catch(e:any){M(e.message)}finally{PL(false)}}
+ async function sendReceipt(e:any){e.preventDefault();if(!receipt||!order)return;RB(true);M('');try{const fd=new FormData();fd.append('file',receipt);fd.append('order_number',order.order_number);fd.append('phone',customer.phone);const r=await fetch('/api/payment-receipt',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.error||'Upload failed');M('Receipt received. Your payment is awaiting manual confirmation.');RC(null)}catch(e:any){M(e.message)}finally{RB(false)}}
+ return <main><header className="topbar"><a className="brand" href="/">JENNY’S <span>SIGNATURE</span></a><a href="#cart">CART ({cart.reduce((n,x)=>n+x.quantity,0)})</a></header>
+ <section className="hero"><p className="eyebrow">WOMEN’S CLOTHING • CURATED THRIFT FINDS</p><h1>Find your next<br/><em>signature look.</em></h1><p>Fresh finds, standout pieces and everyday style — thoughtfully selected for you.</p><a className="shopButton" href="#shop">Explore the collection</a></section>
+ <section className="shop" id="shop"><div className="heading"><div><p className="eyebrow">THE COLLECTION</p><h2>Shop the latest finds</h2></div><input value={search} onChange={e=>SS(e.target.value)} placeholder="Search products…" /></div><nav className="categories"><button className={category==='All'?'active':''} onClick={()=>SC('All')}>All pieces</button>{categories.map(c=><button key={c.id} className={category===c.name?'active':''} onClick={()=>SC(c.name)}>{c.name}</button>)}</nav>{loading?<p className="notice">Loading collection…</p>:error?<p className="notice error">{error}</p>:!shown.length?<p className="notice">No active products found. Please check back soon.</p>:<div className="grid">{shown.map(p=><article className="product" key={p.id}><div className="photo">{p.images?.[0]?<img src={p.images[0]} alt={p.name}/>:<span>JENNY’S SIGNATURE</span>}</div><p className="eyebrow">{p.categories?.name||'New arrival'}</p><h3>{p.name}</h3><div className="productBottom"><strong>{money(Number(p.price))}</strong><button disabled={!p.stock_quantity} onClick={()=>add(p)}>{p.stock_quantity?'Add to cart':'Sold out'}</button></div></article>)}</div>}</section>
+ <section className="bag" id="cart"><p className="eyebrow">YOUR SELECTION</p><h2>Your shopping cart</h2>{cart.length===0?<p>Your cart is currently empty.</p>:<>{cart.map(x=><p className="bagrow" key={x.product.id}>{x.product.name} × {x.quantity}<strong>{money(Number(x.product.price)*x.quantity)}</strong><button onClick={()=>Cart(old=>old.filter(y=>y.product.id!==x.product.id))}>Remove</button></p>)}<p className="bagrow">Subtotal<strong>{money(subtotal)}</strong></p><p className="bagrow">Delivery fee<strong>{money(fee)}</strong></p><p className="bagrow"><b>Total</b><strong>{money(total)}</strong></p><button className="shopButton" onClick={()=>CO(true)}>Continue to checkout</button></>}{checkout&&<form className="checkoutForm" onSubmit={place}><h3>Delivery details</h3>{(['customer_name','phone','email','delivery_address','city','state'] as const).map(k=><label key={k}>{({customer_name:'Full name',phone:'Phone number',email:'Email (optional)',delivery_address:'Full delivery address',city:'City',state:'State'} as any)[k]}<input required={k!=='email'} type={k==='email'?'email':'text'} value={customer[k]} onChange={e=>CU({...customer,[k]:e.target.value})}/></label>)}<button className="shopButton" disabled={placing}>{placing?'Placing order…':'Place order'}</button></form>}
+ {order&&<div className="paymentDetails"><h3>Order {order.order_number}</h3><p>Total to transfer: <b>{money(Number(order.total))}</b></p><h3>Bank transfer details</h3>{settings?.bank_name&&settings?.bank_account_name&&settings?.bank_account_number?<><p>Bank: <b>{settings.bank_name}</b></p><p>Account name: <b>{settings.bank_account_name}</b></p><p>Account number: <b>{settings.bank_account_number}</b></p><p>{settings.payment_instructions}</p></>:<p>The store owner has not added bank details yet. Please contact the store before transferring.</p>}<form onSubmit={sendReceipt}><label>Upload transfer receipt (JPG, PNG, WebP or PDF)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required onChange={e=>RC(e.target.files?.[0]||null)}/></label><button className="shopButton" disabled={receiptBusy||!receipt}>{receiptBusy?'Uploading…':'Submit payment receipt'}</button></form></div>}{message&&<p className="notice">{message}</p>}</section>
+ <section className="policies"><h2>Store information & policies</h2>{[['Terms and conditions',settings?.terms_and_conditions],['Privacy policy',settings?.privacy_policy],['Returns and refunds',settings?.refund_policy],['Shipping and delivery',settings?.shipping_policy]].map(([t,v])=><details key={String(t)}><summary>{t}</summary><p>{v||'Please contact Jenny’s Signature for the current policy before placing an order.'}</p></details>)}</section>
+ <footer><b>JENNY’S SIGNATURE</b><p>Curated women’s fashion. Made for your signature style.</p><div className="socialLinks">{settings?.instagram_url&&<a href={settings.instagram_url} target="_blank" rel="noreferrer">Instagram</a>}{settings?.tiktok_url&&<a href={settings.tiktok_url} target="_blank" rel="noreferrer">TikTok</a>}{settings?.facebook_url&&<a href={settings.facebook_url} target="_blank" rel="noreferrer">Facebook</a>}</div><small>© {new Date().getFullYear()} Jenny’s Signature. All rights reserved.</small></footer></main>
 }
