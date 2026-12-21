@@ -1,0 +1,5 @@
+import {NextRequest,NextResponse} from 'next/server';
+import {createClient} from '@supabase/supabase-js';
+import {isAdmin} from '@/lib/admin-auth';
+export const runtime='nodejs';
+export async function GET(req:NextRequest){if(!await isAdmin())return NextResponse.json({error:'Unauthorised'},{status:401});const path=req.nextUrl.searchParams.get('path');if(!path||path.length>500||path.includes('..'))return NextResponse.json({error:'Invalid receipt path'},{status:400});const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!u||!k)return NextResponse.json({error:'Storage not configured'},{status:503});const db=createClient(u,k,{auth:{persistSession:false,autoRefreshToken:false}});const {data,error}=await db.storage.from('payment-receipts').createSignedUrl(path,60);if(error)return NextResponse.json({error:error.message},{status:404});return NextResponse.json({url:data.signedUrl})}
