@@ -2,7 +2,10 @@ import {NextRequest,NextResponse} from 'next/server';
 import {createClient} from '@supabase/supabase-js';
 import {isAdmin} from '@/lib/admin-auth';
 export const runtime='nodejs';
+function sameOrigin(req:NextRequest){const origin=req.headers.get('origin');if(!origin)return false;try{return new URL(origin).origin===req.nextUrl.origin}catch{return false}}
+
 export async function POST(req:NextRequest){
+ if(!sameOrigin(req))return NextResponse.json({error:'Invalid request origin'},{status:403});
  if(!await isAdmin())return NextResponse.json({error:'Unauthorised'},{status:401});
  try{
   const file=(await req.formData()).get('file');
