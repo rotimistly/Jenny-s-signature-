@@ -37,14 +37,22 @@ export async function POST(req:NextRequest){
     const title=String(b.title||'Jenny’s Signature update').trim().slice(0,120);
     const message=String(b.message||'').trim();
     const orderId=b.order_id?String(b.order_id):null;
+    const customerAccountId=b.customer_account_id?String(b.customer_account_id):null;
     if(!message||message.length>2000)return NextResponse.json({error:'Enter a message of 1–2,000 characters.'},{status:400});
-    if(orderId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId))return NextResponse.json({error:'Invalid order reference.'},{status:400});
+    const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if(orderId&&!uuid.test(orderId))return NextResponse.json({error:'Invalid order reference.'},{status:400});
+    if(customerAccountId&&!uuid.test(customerAccountId))return NextResponse.json({error:'Invalid customer reference.'},{status:400});
+    if(orderId&&customerAccountId)return NextResponse.json({error:'Choose a customer or an order, not both.'},{status:400});
     const client=db();
     let ids:string[]=[];
     if(orderId){
       const {data,error}=await client.from('orders').select('customer_account_id').eq('id',orderId).single();
       if(error)throw error;
       if(data?.customer_account_id)ids=[data.customer_account_id];
+    }else if(customerAccountId){
+      const {data,error}=await client.from('customer_login_accounts').select('id').eq('id',customerAccountId).maybeSingle();
+      if(error)throw error;
+      if(data?.id)ids=[data.id];
     }else{
       const {data,error}=await client.from('customer_login_accounts').select('id');
       if(error)throw error;
