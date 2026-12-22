@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {createHash,randomBytes} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 export const runtime='nodejs';
-function db(){const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!u||!k)throw new Error('Store connection is unavailable.');return createClient(u,k,{auth:{persistSession:false,autoRefreshToken:false}})}
+function db(){const u=process.env.NEXT_PUBLIC_SUPABASE_URL||process.env.SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_SECRET_KEY;if(!u||!k)throw new Error('Store connection is unavailable.');return createClient(u,k,{auth:{persistSession:false,autoRefreshToken:false}})}
 export async function POST(req:NextRequest){
  try{
   const b=await req.json();const name=String(b.customer_name||'').trim(),phone=String(b.phone||'').trim(),address=String(b.delivery_address||'').trim(),city=String(b.city||'').trim(),state=String(b.state||'').trim(),email=String(b.email||'').trim(),items=Array.isArray(b.items)?b.items:[];
