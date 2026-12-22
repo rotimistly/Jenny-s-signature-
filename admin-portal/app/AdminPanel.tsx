@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import {LayoutDashboard,Package,Tags,ShoppingCart,Users,PanelsTopLeft,Megaphone,Ticket,Settings,LogOut,Plus,RefreshCw,Trash2,Edit3} from 'lucide-react';
 type R=Record<string,any>;
-const nav=[['Overview',''],['Products','products'],['Categories','categories'],['Orders','orders'],['Customers','customer_profiles'],['Homepage','homepage_sections'],['Announcements','announcements'],['Discounts','discount_codes'],['Store settings','store_settings']] as const;
+const nav=[['Overview',''],['Products','products'],['Categories','categories'],['Orders','orders'],['Customers','customer_login_accounts'],['Homepage','homepage_sections'],['Announcements','announcements'],['Discounts','discount_codes'],['Store settings','store_settings']] as const;
 const icons=[LayoutDashboard,Package,Tags,ShoppingCart,Users,PanelsTopLeft,Megaphone,Ticket,Settings];
 const money=(n:any)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(n||0));
 const schema:Record<string,[string,string,string?][]>={
