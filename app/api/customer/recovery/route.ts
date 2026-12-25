@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createHash, randomInt, randomBytes, scryptSync } from 'node:crypto';
+import nodemailer from 'nodemailer';
 export const runtime = 'nodejs';
 
 function db() {
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
       const { data: account, error } = await client.from('customer_login_accounts').select('id,email,full_name').ilike('email', email).maybeSingle();
       if (error) throw error;
       if (!account) return NextResponse.json(generic);
-      if (!process.env.BREVO_API_KEY || !process.env.CUSTOMER_RECOVERY_FROM_EMAIL) return NextResponse.json({ error: 'Email delivery is not configured yet.' }, { status: 503 });
+      if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) return NextResponse.json({ error: 'Email delivery is not configured yet.' }, { status: 503 });
       const { data: previous } = await client.from('customer_email_otp_resets').select('last_sent_at').eq('customer_account_id', account.id).maybeSingle();
       if (previous && Date.now() - new Date(previous.last_sent_at).getTime() < 60_000) return NextResponse.json({ error: 'Please wait one minute before requesting another code.' }, { status: 429 });
       const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
@@ -36,20 +37,27 @@ export async function POST(req: NextRequest) {
         verified_at: null, last_sent_at: now.toISOString()
       }, { onConflict: 'customer_account_id' });
       if (saveError) throw saveError;
-      const sent = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { accept: 'application/json', 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          sender: { email: process.env.CUSTOMER_RECOVERY_FROM_EMAIL, name: process.env.CUSTOMER_RECOVERY_FROM_NAME || "Jenny's Signature" },
-          to: [{ email, name: account.full_name || 'Customer' }],
-          subject: "Your Jenny's Signature verification code",
-          textContent: 'Your password reset verification code is ' + code + '. It expires in 10 minutes. If you did not request this, ignore this email.',
-          htmlContent: '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;color:#222"><h2>Jenny’s Signature</h2><p>Use this six-digit code to reset your customer account passcode:</p><div style="font-size:32px;letter-spacing:8px;font-weight:bold;padding:18px;background:#f5f1eb;text-align:center">' + code + '</div><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>'
-        })
+      const transporter = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 587,
+        secure: false,
+        requireTLS: true,
+        auth: {
+          user: process.env.GMAIL_USER,
+          pass: process.env.GMAIL_APP_PASSWORD?.replace(/\\s/g, '')
+        }
       });
-      if (!sent.ok) {
+      try {
+        await transporter.sendMail({
+          from: { name: process.env.CUSTOMER_RECOVERY_FROM_NAME || "Jenny's Signature", address: process.env.GMAIL_USER! },
+          to: email,
+          subject: "Your Jenny's Signature verification code",
+          text: 'Your password reset verification code is ' + code + '. It expires in 10 minutes. If you did not request this, ignore this email.',
+          html: '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:28px;color:#222"><h2>Jenny’s Signature</h2><p>Use this six-digit code to reset your customer account passcode:</p><div style="font-size:32px;letter-spacing:8px;font-weight:bold;padding:18px;background:#f5f1eb;text-align:center">' + code + '</div><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>'
+        });
+      } catch (mailError) {
         await client.from('customer_email_otp_resets').delete().eq('customer_account_id', account.id);
-        throw new Error('The email provider could not send the code. Please try again later.');
+        throw new Error('Gmail could not send the verification code. Check the Gmail settings and App Password.');
       }
       return NextResponse.json(generic);
     }
