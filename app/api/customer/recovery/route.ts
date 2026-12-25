@@ -1,12 +1,59 @@
-import {NextRequest,NextResponse} from 'next/server';
-import {createClient} from '@supabase/supabase-js';
-import {createHash,randomBytes,scryptSync} from 'node:crypto';
-export const runtime='nodejs';
-const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
-function db(){const u=process.env.NEXT_PUBLIC_SUPABASE_URL||process.env.SUPABASE_URL,k=process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_SECRET_KEY;if(!u||!k)throw new Error('Customer service unavailable');return createClient(u,k,{auth:{persistSession:false,autoRefreshToken:false}})}
-async function sendEmail(to:string,subject:string,html:string){const key=process.env.RESEND_API_KEY;if(!key)throw new Error('Email recovery is not configured yet. The store administrator must add RESEND_API_KEY.');const from=process.env.CUSTOMER_RECOVERY_FROM||'Jenny’s Signature <onboarding@resend.dev>';const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({from,to,subject,html})});if(!r.ok){const detail=await r.text();throw new Error('Unable to send recovery email. '+detail.slice(0,240))}}
-export async function POST(req:NextRequest){try{const b=await req.json(),action=String(b.action||''),client=db();
-if(action==='request'){const email=String(b.email||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return NextResponse.json({error:'Enter a valid email address.'},{status:400});const {data}=await client.from('customer_login_accounts').select('id,full_name,email').ilike('email',email).maybeSingle();if(data){const raw=randomBytes(32).toString('base64url'),expires=new Date(Date.now()+30*60*1000).toISOString();await client.from('customer_password_resets').delete().eq('customer_account_id',data.id);const {error}=await client.from('customer_password_resets').insert({token_hash:digest(raw),customer_account_id:data.id,expires_at:expires});if(error)throw error;const origin=new URL(req.url).origin,link=origin+'/account/reset-password?token='+encodeURIComponent(raw);await sendEmail(email,'Reset your Jenny’s Signature password',`<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#25221e"><h2>Reset your password</h2><p>Hello ${String(data.full_name||'').replace(/[<>&"]/g,'')},</p><p>We received a request to reset your Jenny’s Signature customer account password.</p><p><a href="${link}" style="display:inline-block;background:#24211d;color:#fff;padding:14px 22px;text-decoration:none">Reset my password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, you can ignore this email.</p></div>`)}return NextResponse.json({ok:true,message:'If an account uses that email address, a recovery link will be sent shortly.'})}
-if(action==='reset'){const token=String(b.token||''),password=String(b.password||'');if(token.length<20)return NextResponse.json({error:'This recovery link is invalid. Request a new one.'},{status:400});if(password.length<6||password.length>64||/\s/.test(password))return NextResponse.json({error:'Use a password between 6 and 64 characters, without spaces.'},{status:400});const {data:reset,error}=await client.from('customer_password_resets').select('token_hash,customer_account_id,expires_at,used_at').eq('token_hash',digest(token)).gt('expires_at',new Date().toISOString()).is('used_at',null).maybeSingle();if(error)throw error;if(!reset)return NextResponse.json({error:'This recovery link has expired or has already been used. Request a new one.'},{status:400});const salt=randomBytes(16).toString('hex'),passcode_hash=scryptSync(password,salt,64).toString('hex');const {error:updateError}=await client.from('customer_login_accounts').update({passcode_salt:salt,passcode_hash,session_token_hash:null,session_expires_at:null}).eq('id',reset.customer_account_id);if(updateError)throw updateError;await client.from('customer_password_resets').update({used_at:new Date().toISOString()}).eq('token_hash',reset.token_hash);return NextResponse.json({ok:true,message:'Your password has been reset. Sign in using your new password.'})}
-return NextResponse.json({error:'Unsupported recovery action.'},{status:400})
-}catch(e:any){return NextResponse.json({error:e.message||'Password recovery failed.'},{status:400})}}
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+
+export const runtime = 'nodejs';
+
+function db() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error('Customer support is temporarily unavailable.');
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const name = String(body.name || '').trim().slice(0, 100);
+    const phone = String(body.phone || '').replace(/[^0-9+]/g, '').slice(0, 20);
+    const message = String(body.message || '').trim().slice(0, 500);
+
+    if (name.length < 2 || phone.replace(/\D/g, '').length < 7) {
+      return NextResponse.json({ error: 'Enter your name and the phone number registered on your account.' }, { status: 400 });
+    }
+
+    const client = db();
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { data: recent, error: rateError } = await client
+      .from('customer_recovery_requests')
+      .select('id')
+      .eq('phone', phone)
+      .gte('created_at', since)
+      .limit(1);
+    if (rateError) throw rateError;
+    if (recent?.length) {
+      return NextResponse.json({ ok: true, message: 'Your request has been received. Please contact the store support team if you need urgent help.' });
+    }
+
+    const { data: account, error: accountError } = await client
+      .from('customer_login_accounts')
+      .select('id')
+      .eq('phone', phone)
+      .maybeSingle();
+    if (accountError) throw accountError;
+
+    const { error } = await client.from('customer_recovery_requests').insert({
+      customer_account_id: account?.id || null,
+      customer_name: name,
+      phone,
+      message: message || null,
+    });
+    if (error) throw error;
+
+    return NextResponse.json({
+      ok: true,
+      message: 'Your recovery request has been recorded. The store administrator must verify your identity before helping you reset your password. Please contact the store through its official support channel.',
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message || 'Unable to submit your recovery request.' }, { status: 400 });
+  }
+}
