@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
         requireTLS: true,
         auth: {
           user: process.env.GMAIL_USER,
-          pass: process.env.GMAIL_APP_PASSWORD?.replace(/\\s/g, '')
+          pass: process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, '')
         }
       });
       try {
