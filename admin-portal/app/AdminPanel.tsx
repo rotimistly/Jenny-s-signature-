@@ -1,9 +1,9 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {LayoutDashboard,Package,Tags,ShoppingCart,Users,PanelsTopLeft,Megaphone,Ticket,Settings,LogOut,Plus,RefreshCw,Trash2,Edit3,MessageCircle,Package} from 'lucide-react';
+import {LayoutDashboard,Package,Tags,ShoppingCart,Users,PanelsTopLeft,Megaphone,Ticket,Settings,LogOut,Plus,RefreshCw,Trash2,Edit3,MessageCircle} from 'lucide-react';
 type R=Record<string,any>;
 const nav=[['Overview',''],['Products','products'],['Categories','categories'],['Orders','orders'],['Customers','customer_login_accounts'],['Homepage','homepage_sections'],['Announcements','announcements'],['Discounts','discount_codes'],['Store settings','store_settings'],['Messages','customer_messages'],['Collected packages','orders']] as const;
-const icons=[LayoutDashboard,Package,Tags,ShoppingCart,Users,PanelsTopLeft,Megaphone,Ticket,Settings,MessageCircle];
+const icons=[LayoutDashboard,Package,Tags,ShoppingCart,Users,PanelsTopLeft,Megaphone,Ticket,Settings,MessageCircle,Package];
 const money=(n:any)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(n||0));
 const schema:Record<string,[string,string,string?][]>={
 products:[['name','Product name'],['price','Price ₦','number'],['compare_at_price','Previous price ₦','number'],['stock_quantity','Stock quantity','number'],['condition','Condition'],['category_id','Category','category'],['sizes','Sizes (comma separated)'],['images','Image URLs (one per line)','textarea'],['description','Description','textarea']],
